@@ -309,6 +309,48 @@ def test_a_new_simulator_runs_the_command_and_is_deleted(sim):
     assert "xcrun simctl delete U-OLD" not in calls(sim)
 
 
+# ios-autolock-never.sh
+
+
+def autolock(tmp: pathlib.Path, *extra: str, **env: str) -> subprocess.CompletedProcess:
+    tool(tmp / "bin", "xcodegen", 'echo "xcodegen host=$HOST_BUNDLE runner=$RUNNER_BUNDLE $*" >> "$CALLS"\n')
+    tool(tmp / "bin", "xcodebuild", """echo "xcodebuild $*" >> "$CALLS"
+[ -n "$FAKE_OUTPUT" ] && echo "$FAKE_OUTPUT"
+exit "${FAKE_RC:-0}"
+""")
+    args = ["--device", "UDID-1", "--team-id", "TEAM1", "--host-bundle", "com.example.test",
+            "--runner-bundle", "com.example.AppUITests", "--out", str(tmp / "out"), *extra]
+    return run("ios-autolock-never.sh", args, env, tmp)
+
+
+def test_autolock_runs_nothing_on_a_locked_device_unless_it_waits(ios):
+    result = autolock(ios, FAKE_LOCKED="1")
+    assert result.returncode == 3 and "owner unlocks it" in result.stderr
+    assert not [c for c in calls(ios) if c.startswith(("xcodegen", "xcodebuild"))]
+
+
+def test_autolock_signs_with_the_given_ids_and_team(ios):
+    result = autolock(ios)
+    assert result.returncode == 0, result.stderr
+    assert "Auto-Lock reads Never" in result.stdout
+    made = [c for c in calls(ios) if c.startswith("xcodegen")]
+    assert made and "host=com.example.test runner=com.example.AppUITests" in made[0]
+    test = [c for c in calls(ios) if c.startswith("xcodebuild")]
+    assert test and "-destination id=UDID-1" in test[0] and "DEVELOPMENT_TEAM=TEAM1" in test[0]
+    assert (ios / "out" / "project" / "AutoLockUITests" / "AutoLockNeverTests.swift").exists()
+
+
+def test_autolock_names_the_ui_automation_switch_when_it_is_off(ios):
+    result = autolock(ios, FAKE_RC="65", FAKE_OUTPUT="Timed out while enabling automation mode.")
+    assert result.returncode == 1
+    assert "Enable UI Automation" in result.stderr
+
+
+def test_autolock_needs_every_id(ios):
+    result = run("ios-autolock-never.sh", ["--device", "UDID-1", "--team-id", "TEAM1", "--out", str(ios / "out")], {}, ios)
+    assert result.returncode == 2 and "--host-bundle is required" in result.stderr
+
+
 def test_every_script_passes_shellcheck_and_names_no_private_value():
     for path in sorted(p for p in SCRIPTS.iterdir() if p.is_file()):
         text = path.read_text()

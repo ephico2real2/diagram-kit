@@ -93,11 +93,17 @@ The owner does these steps on the device. The job never does them, and never typ
    before. In Settings > Privacy & Security, turn on Developer Mode, and tap Restart in the alert. After the
    restart, swipe up, tap Enable, and enter the device passcode.
 4. Turn on Settings > Developer > Enable UI Automation. No Apple page documents this switch. The Appium XCUITest
-   driver's setup page names it for UI tests on a real device.
+   driver's setup page names it for UI tests on a real device. If it is off, the test runner stops before the first
+   test with "Timed out while enabling automation mode." (measured on iPadOS 27.2.1, Xcode 26.6). Ask for this
+   switch with the other steps of this list, before the first run, not after a run failed on it.
 5. If the app does not open and the device names an untrusted developer, trust the developer in Settings >
    General > VPN & Device Management. Apple's support page gives this path for enterprise apps.
 6. Run `scripts/ios-device.sh state --device <UDID>`. It must say `unlocked`. Keep the device unlocked and awake
    during the run.
+7. If the device is a test device that the owner said may stay awake, set Auto-Lock to Never yourself, at once,
+   with `scripts/ios-autolock-never.sh` (section 9). Do not hand this step back to the owner. A device that locks
+   stops every queued run, and on 2026-12-09 a camera test waited two hours on a test iPad that locked again.
+   On a person's own device, ask before you change any setting.
 
 To turn Developer Mode off after the tests, turn off its switch in Settings > Privacy & Security and restart the
 device. Xcode then cannot run apps on it until it is on again.
@@ -191,6 +197,12 @@ scripts/ios-sim.sh --name <job>-iPad --type "iPad Air 11-inch (M4)" --runtime co
 - A simulator with no enrolled face shows the passcode sheet, and any code passes. A simulator with an enrolled face
   shows the Face ID sheet instead. Send a face with `xcrun simctl spawn <UDID> notifyutil -p
   com.apple.BiometricKit_Sim.fingerTouch.match` (or the face match) only after you enrolled it.
+- Maestro on an iPad simulator sometimes loses a tap: the tap is logged as done, and the screen does not change.
+  When a tap must change the screen, wait for the next screen with `optional: true`, then tap once more only while
+  the element still shows (`runFlow` with `when: visible`). Prove the app itself with an XCTest UI test that taps once.
+- The photo picker on an iPad simulator is a popover of another process. Maestro sees only its
+  `PopoverDismissRegion`, not the photos. Wait for that element and `waitForAnimationToEnd`, then tap measured
+  points in percent (`point: "44%,33%"`). Measure them on the open picker, and keep text selectors on the iPhone.
 - A file that a flow picks through the system files picker must be in the Files app first. Its local storage is
   the app group `group.com.apple.FileProvider.LocalStorage` of `com.apple.DocumentsApp`
   (`xcrun simctl get_app_container <UDID> com.apple.DocumentsApp groups`).
@@ -233,6 +245,33 @@ scripts/ios-device.sh xctest --device <UDID> --bundle <app id> --team-id <team> 
 - The system files picker on an iPad has a sidebar ("On My iPad"), not the tab bar of an iPhone. Nothing copies
   test files into the Files app of a real device, so a test that picks a file needs the file there first.
 - Touch ID and Face ID need the person's finger or face. A test can wait for them, but cannot give them.
+
+### Keep a test device awake: Auto-Lock to Never
+
+`scripts/ios-autolock-never.sh` sets Settings > Display & Brightness > Auto-Lock to Never with an XCTest UI test
+that drives Settings (`com.apple.Preferences`), then reads the value back after a relaunch of Settings:
+
+```sh
+scripts/ios-autolock-never.sh --device <UDID> --team-id <team> --host-bundle <test build id> \
+  --runner-bundle <UI test target id> --out <dir> --wait
+```
+
+- The device must be unlocked once, and UI automation must be on (section 3). With `--wait` the script waits for the
+  unlock. Nothing can unlock the device for the owner, and the job never types the passcode.
+- Give it bundle ids that the team signs already, so that it registers no new App ID. The host app replaces the test
+  build with that id on the device, so install the test build again before the next run of the app's tests.
+- Measured on an iPad (iPadOS 27.2.1, Xcode 26.6): Settings keeps the choice only after its Back button. A relaunch
+  straight after the tap on Never read 15 minutes again. On an iPad the first navigation bar is the sidebar's, so
+  the test names the bar of the list. The Never cell has the identifier `-1`.
+- The test reads English labels. On a device in another language, change the labels in
+  `scripts/ios-autolock/AutoLockUITests/AutoLockNeverTests.swift`.
+
+### A locked device in a queue of runs
+
+A run that starts on a locked device fails at the app launch: `FBSOpenApplicationErrorDomain error 7`, "Unable to
+launch ... because the device was not, or could not be, unlocked". When runs wait for one another, check the state
+just before each device run (`xcrun devicectl device info lockState --device <UDID>`, `passcodeRequired: false`),
+not when the queue starts. A job that waits for an unlock does not hold the lock of other jobs while it waits.
 
 ### Build for the device
 
