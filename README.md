@@ -1,14 +1,58 @@
 # diagram-kit
 
-One renderer, one template and one standard for the figures in our repositories; since 0.2.0, one standard and
-two commands for their dashboards, the figures that move; since 0.2.5, one command for a Word document made from
-Markdown; and, since 0.2.6, one command for a page made from a repository's tracker, handover and resume documents.
+**Claude Code skills that take an app from an idea to a design you can build from.** You describe the app. Claude
+then does four things:
+
+- researches how the leading products of its kind work today;
+- writes the contracts first: data model, API, events, roles, errors and settings;
+- draws the mockups and the architecture;
+- has another model review every round.
+
+Each step leaves a document, a test or a page behind. The kit also holds the skills to deliver and test what was
+designed: mobile apps, agile records, local CI, handovers between sessions. And it holds the commands those skills
+use to render figures, dashboards, web pages and Word documents.
+
+The name is from where it started: one renderer and one standard for the diagrams in our repositories. It now holds
+37 skills.
+
+**Contents**
+
+- [Quick start](#quick-start)
+- [What the kit does](#what-the-kit-does)
+- [Design an app: a sample prompt](#design-an-app-a-sample-prompt)
+- [Figures](#figures) and [Files in the kit](#files-in-the-kit)
+- [Install and render](#install-and-render): the Python commands, pandoc, Mac and Linux requirements, CI
+- [Dashboards](#dashboards), [Documents](#documents), [Document pages](#document-pages),
+  [Delivery pages](#delivery-pages), [Mockups](#mockups)
+- [Application architecture](#application-architecture), [Adversarial review](#adversarial-review)
+- [Skills: the kit is the one copy](#skills-the-kit-is-the-one-copy), [Tests](#tests), [Licence](#licence)
+
+## Quick start
+
+You need [Claude Code](https://code.claude.com). Clone the kit, and link every skill into your personal skills
+folder (an existing skill of the same name is left alone):
+
+```sh
+git clone https://github.com/ephico2real2/diagram-kit.git
+cd diagram-kit
+mkdir -p ~/.claude/skills
+for d in skill/*/; do
+  n=$(basename "$d")
+  [ -e ~/.claude/skills/"$n" ] || ln -s "$PWD/skill/$n" ~/.claude/skills/"$n"
+done
+```
+
+Start Claude Code in a new, empty project folder, and type the [sample prompt](#design-an-app-a-sample-prompt)
+below with your own app in it. The skills that render figures, pages and Word files also need the Python commands:
+see [Install and render](#install-and-render).
+
+To update, run `git pull` in the clone. The links point at it, so every skill updates at once.
 
 ## What the kit does
 
-The kit started as a renderer for figures, and is now a set of Claude Code skills that take an app from research to
-a working proof, with the commands those skills use. Each skill is a directory under `skill/`; link the ones you want
-into `~/.claude/skills/` (see [Skills: the kit is the one copy](#skills-the-kit-is-the-one-copy)).
+Each skill is a directory under `skill/`, and you call it in Claude Code by its name, such as `/app-architect`. The
+skills call each other: `/app-architect` asks `/decide` for each choice that is yours, `/mock-app` for each provider
+with no sandbox, `/visual` for its figures and `/adversarial-review` for its review.
 
 | Area | Skills and commands | What you get |
 |---|---|---|
@@ -21,6 +65,84 @@ into `~/.claude/skills/` (see [Skills: the kit is the one copy](#skills-the-kit-
 | Long work across sessions | `/handover`, `/resume-work`, `/workbench`, `/agent-report` | The state kept on disk, so a new session or `/compact` loses nothing, and background agents that log and prove their work |
 | Local CI and agent jobs | `/setup-local-ci` (`/act`, `/local-ci`), `/local-ci-web`, `/herdr-jobs`, `/sweep-stale`, `/houston-mayday`, `/envoy`, `/tokensave-fork` | GitHub Actions run locally with act and Podman, live job views, clean-up of stale agents, a low-token mode, and request tracing with Envoy |
 
+## Design an app: a sample prompt
+
+This is the method the kit was first used for: a two-sided delivery marketplace with phone apps for customers and
+partners, a web portal for the owner, and a backend, designed from research to a running proof before any app code
+was written. The prompt works for any app. Fill in the angle brackets, keep the steps that fit your kind of app (the
+table after the prompt says which), and answer the questions Claude puts to you as it goes.
+
+The skills it uses are `/app-architect`, `/decide`, `/mock-app`, `/build-mockup`, `/mobile-app-designer`, `/visual`,
+`/delivery-playbook`, `/adversarial-review`, `/handover` and `/resume-work`. The [Quick start](#quick-start) links
+them all.
+
+```text
+/app-architect Design a new app. Write no app code yet: this is the design phase.
+
+The app: <what it does, for whom, and how it makes money>.
+Kind of app: <self-contained | app with a backend | app that calls outside web services | a mix>.
+Users and apps: <for example: customers on a phone app, staff on a tablet, the owner on a web portal>.
+Where it launches first: <country, region or city>.
+
+1. Research first. Search the web for how the leading products of this kind work today, and the rules that apply
+   where we launch. Quote each source. List the gotchas you find, and what each one changes in the design.
+2. Contracts first (section 0 of the skill), as the kind of app needs:
+   - every app: the data model, and every price, rate, limit and timer as a setting, not a number in code;
+   - with a backend: the database with access rules for each role, an OpenAPI contract for every operation,
+     AsyncAPI events, roles and permissions, and the error catalogue;
+   - with outside web services: the contract of each provider, and a /mock-app plan for each one with no sandbox;
+   - and the checks that fail CI when code and contract drift apart.
+3. A requirements document: an ID prefix per area, a legend of the prefixes, a status for each requirement, and a
+   decision log. Put every product, money, privacy and security choice to me with /decide, with your
+   recommendation and its sources. Do not decide those yourself.
+4. Mockups with /build-mockup, and /mobile-app-designer for phone screens: one for each app above. Every action
+   names the contract operation it calls, and a test fails when a mockup and the contract drift apart.
+5. A reference architecture with /visual figures, and an implementation plan with /delivery-playbook: the stack,
+   hosting, files, background jobs, error tracking and APM, and the build phases.
+6. After each design round, an /adversarial-review by another model family. Fix what it finds, with a test for
+   each fix, and record the decisions.
+7. A proof: the smallest running version of the stack (for example Docker Compose) that shows the contract
+   checks, the database rules and the main flow work.
+8. A CLAUDE.md that makes every later build follow these documents in a fixed order, not memory, and stop at a gap.
+9. Keep /handover up to date, so the work can resume in a new session with /resume-work.
+
+Update the Markdown first, then render each document as a page, and give me the links.
+```
+
+| Kind of app | What changes in the design |
+|---|---|
+| Self-contained: everything runs on the device or in the browser, with no server of its own | Skip the API, events and server roles. The contracts are the data model and local storage, the settings, and any file formats. The proof is the app running with its data on the device |
+| With a backend: its own API and database | All the steps. Contracts, row-level security, settings in the database, and an admin portal to change them. The proof runs the API, the database and the jobs together |
+| Calls outside web services: payments, maps, messages, sign-in | The contract of each provider, how each call is authenticated, what happens when it fails or is slow, and a mock for each provider with no sandbox |
+| A mix | Mark each part with its kind, and apply the rows above to each part |
+
+**What one run produced.** For the marketplace, over several design rounds, the prompt led to:
+
+- a requirements document of 134 requirements in 16 areas, with a legend of the ID prefixes and a log of 37
+  decisions, each one approved by the owner;
+- an OpenAPI contract, an AsyncAPI contract, roles and an error catalogue;
+- 17 database migrations with row-level security, and a test for each rule;
+- the prices, rates, limits and timers as settings an admin can change;
+- four interactive mockups whose actions are checked against the contract;
+- a reference architecture with its figures, and an implementation plan with error tracking and APM;
+- 14 review records from other model families;
+- a Docker Compose proof that passes 41 of 41 steps;
+- a CLAUDE.md that makes the build follow the design;
+- a handover to resume from;
+- each document rendered as a page.
+
+The method behind the prompt:
+
+- research before design;
+- contracts before code;
+- every number a setting;
+- choices put to the owner, with their sources;
+- mockups tied to the contract;
+- a review by another model family after every round;
+- a proof before the build.
+
+## Figures
+
 Each diagram has a `source.html` page, started by `diagram-template` from the template the kit ships. `diagram-render`
 turns every figure on it into a light PNG, and refuses the defects a review of the SVG text does not see:
 
@@ -32,6 +154,8 @@ turns every figure on it into a light PNG, and refuses the defects a review of t
 
 Figures are light only: the renderer draws the light theme and writes no dark PNG, and a document embeds the light PNG
 with one `<img>` (`STANDARD.md` §3 and §4).
+
+## Files in the kit
 
 | File | What it is |
 |---|---|
@@ -363,70 +487,7 @@ and a phased plan with a proof for each step. `/app-architect` sends each provid
 ln -s "$PWD/skill/app-architect" ~/.claude/skills/app-architect
 ```
 
-### Research and design an app: a sample prompt
-
-This prompt follows the method the kit was first used for: a two-sided delivery marketplace, designed from research to
-a working proof before any app code was written. It works for any app. Fill in the angle brackets, and keep the steps
-that fit the kind of app (the table after the prompt says which).
-
-Link the skills first:
-
-```sh
-for s in app-architect mock-app decide delivery-playbook build-mockup mobile-app-designer visual \
-         adversarial-review agile handover resume-work; do
-  ln -s "$PWD/skill/$s" ~/.claude/skills/$s
-done
-```
-
-```text
-/app-architect Design a new app. Write no app code yet: this is the design phase.
-
-The app: <what it does, for whom, and how it makes money>.
-Kind of app: <self-contained | app with a backend | app that calls outside web services | a mix>.
-Users and apps: <for example: customers on a phone app, staff on a tablet, the owner on a web portal>.
-Where it launches first: <country, region or city>.
-
-1. Research first. Search the web for how the leading products of this kind work today, and the rules that apply
-   where we launch. Quote each source. List the gotchas you find, and what each one changes in the design.
-2. Contracts first (section 0 of the skill), as the kind of app needs:
-   - every app: the data model, and every price, rate, limit and timer as a setting, not a number in code;
-   - with a backend: the database with access rules for each role, an OpenAPI contract for every operation,
-     AsyncAPI events, roles and permissions, and the error catalogue;
-   - with outside web services: the contract of each provider, and a /mock-app plan for each one with no sandbox;
-   - and the checks that fail CI when code and contract drift apart.
-3. A requirements document: an ID prefix per area, a legend of the prefixes, a status for each requirement, and a
-   decision log. Put every product, money, privacy and security choice to me with /decide, with your
-   recommendation and its sources. Do not decide those yourself.
-4. Mockups with /build-mockup, and /mobile-app-designer for phone screens: one for each app above. Every action
-   names the contract operation it calls, and a test fails when a mockup and the contract drift apart.
-5. A reference architecture with /visual figures, and an implementation plan with /delivery-playbook: the stack,
-   hosting, files, background jobs, error tracking and APM, and the build phases.
-6. After each design round, an /adversarial-review by another model family. Fix what it finds, with a test for
-   each fix, and record the decisions.
-7. A proof: the smallest running version of the stack (for example Docker Compose) that shows the contract
-   checks, the database rules and the main flow work.
-8. A CLAUDE.md that makes every later build follow these documents in a fixed order, not memory, and stop at a gap.
-9. Keep /handover up to date, so the work can resume in a new session with /resume-work.
-
-Update the Markdown first, then render each document as a page, and give me the links.
-```
-
-| Kind of app | What changes in the design |
-|---|---|
-| Self-contained: everything runs on the device or in the browser, with no server of its own | Skip the API, events and server roles. The contracts are the data model and local storage, the settings, and any file formats. The proof is the app running with its data on the device |
-| With a backend: its own API and database | All the steps. Contracts, row-level security, settings in the database, and an admin portal to change them. The proof runs the API, the database and the jobs together |
-| Calls outside web services: payments, maps, messages, sign-in | The contract of each provider, how each call is authenticated, what happens when it fails or is slow, and a mock for each provider with no sandbox |
-| A mix | Mark each part with its kind, and apply the rows above to each part |
-
-The method behind the prompt:
-
-- research before design;
-- contracts before code;
-- every number a setting;
-- choices put to the owner, with their sources;
-- mockups tied to the contract;
-- a review by another model family after every round;
-- a proof before the build.
+The method and a sample prompt are in [Design an app: a sample prompt](#design-an-app-a-sample-prompt).
 
 ## Adversarial review
 
